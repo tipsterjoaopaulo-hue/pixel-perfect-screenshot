@@ -1,0 +1,31 @@
+import { Link, useHydrated } from '@tanstack/react-router';
+import { ArrowUpRight, ArrowRight, ShoppingBag, Heart, Search, Home, Instagram, Minus, Plus, Trash2, MessageCircle } from 'lucide-react';
+import { useState } from 'react';
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { useStore } from './store-context';
+import { getProduct } from '@/data/products';
+import { STORE, LIMITS } from '@/data/store';
+import { orderMessage, whatsappUrl, cleanText } from '@/lib/order';
+export function Wordmark() { return <span className="wordmark"><strong>PV<span>/</span></strong><span>IMPORTS</span></span>; }
+export function StoreHeader() {
+  const { items, setCartOpen } = useStore();
+  const hydrated = useHydrated();
+  const count = items.reduce((n, i) => n + i.quantity, 0);
+  return <><header className="site-header"><div className="container header-inner"><Link to="/" aria-label="PV Imports — Início"><Wordmark /></Link><nav className="desktop-nav" aria-label="Navegação principal"><Link to="/" activeOptions={{ exact: true }}>Início</Link><Link to="/catalogo">Catálogo</Link><Link to="/catalogo" search={{ categoria: 'Edições especiais' }}>Edições especiais <span className="nav-dot" /></Link></nav><div className="header-actions"><Link to="/catalogo" aria-label="Buscar peças" className="icon-button"><Search size={20} /></Link><Link to="/favoritos" aria-label="Favoritos" className="icon-button desktop-favorite"><Heart size={20} /></Link><button className="cart-trigger" onClick={() => setCartOpen(true)} aria-label={`Abrir sacola (${count})`} disabled={!hydrated} data-testid={hydrated ? 'store-ready' : undefined}><ShoppingBag size={19} /><span>Sacola</span><b>{count}</b></button></div></div></header><nav className="mobile-nav" aria-label="Navegação no celular"><Link to="/" activeOptions={{ exact: true }}><Home size={21} />Início</Link><Link to="/catalogo"><Search size={21} />Catálogo</Link><Link to="/favoritos"><Heart size={21} />Favoritos</Link><button onClick={() => setCartOpen(true)}><ShoppingBag size={21} />Sacola {count > 0 && <span>{count}</span>}</button></nav></>;
+}
+export function StoreFooter() {
+  return <footer className="site-footer"><div className="container"><div className="footer-top"><div><Link to="/" aria-label="PV Imports — Início"><Wordmark /></Link><p>Mais que uma camisa. O seu manto.</p></div><div className="footer-links"><Link to="/catalogo">Explore o catálogo <ArrowRight size={15} /></Link><a href={STORE.instagramUrl} target="_blank" rel="noreferrer"><Instagram size={18} /> @{STORE.instagram} <ArrowUpRight size={15} /></a></div></div><div className="footer-bottom"><span>© 2026 PV Imports. Todos os direitos reservados.</span><span>Futebol é identidade.</span></div></div></footer>;
+}
+export function CartDrawer() {
+  const { items, cartOpen, setCartOpen, update, remove } = useStore();
+  const [name, setName] = useState(''); const [note, setNote] = useState(''); const [warning, setWarning] = useState('');
+  const message = orderMessage(items, name, note);
+  const total = items.reduce((n, i) => n + i.quantity, 0);
+  function sendOrder() {
+    const url = whatsappUrl(STORE.whatsappNumber, message);
+    if (!url) { setWarning('O WhatsApp da loja ainda não foi configurado. O pedido está pronto; o envio será liberado após cadastrar o número.'); return; }
+    if (!cleanText(name, LIMITS.name)) { setWarning('Preencha seu nome para enviar o pedido.'); return; }
+    setWarning(''); window.open(url, '_blank', 'noopener,noreferrer');
+  }
+  return <Sheet open={cartOpen} onOpenChange={setCartOpen}><SheetContent className="cart-sheet !w-full sm:!max-w-[480px] !p-0"><div className="cart-heading"><span className="eyebrow">SEU PRÓXIMO MANTO</span><SheetTitle>Sua sacola <span>({total})</span></SheetTitle><SheetDescription>Escolha as peças. A gente confirma os detalhes.</SheetDescription></div>{items.length === 0 ? <div className="empty-cart"><ShoppingBag size={48} strokeWidth={1} /><h3>Sua sacola está esperando um manto.</h3><p>Encontre a peça que combina com sua história.</p><Link className="primary-button" to="/catalogo" onClick={() => setCartOpen(false)}>Explorar catálogo <ArrowRight size={18} /></Link></div> : <div className="cart-scroll"><div className="cart-items">{items.map(i => { const p = getProduct(i.productId); if (!p) return null; return <div className="cart-item" key={`${i.productId}-${i.size}`}><div className="cart-thumb">{p.image ? <img src={p.image} alt={p.name} width="70" height="80" /> : <span>{p.team}</span>}</div><div><h3>{p.name}</h3><p>Tamanho {i.size} · Preço no WhatsApp</p><div className="quantity small"><button aria-label={`Diminuir ${p.name}`} disabled={i.quantity <= 1} onClick={() => update(i.productId, i.size, i.quantity - 1)}><Minus size={13} /></button><span>{i.quantity}</span><button aria-label={`Aumentar ${p.name}`} disabled={i.quantity >= LIMITS.quantity} onClick={() => update(i.productId, i.size, i.quantity + 1)}><Plus size={13} /></button></div></div><button className="remove-item" aria-label={`Remover ${p.name} da sacola`} onClick={() => remove(i.productId, i.size)}><Trash2 size={16} /></button></div>; })}</div><div className="order-fields"><label htmlFor="order-name">Seu nome <span>{name.length}/{LIMITS.name}</span></label><input id="order-name" value={name} maxLength={LIMITS.name} placeholder="Como podemos chamar você?" onChange={e => { setName(e.target.value.replace(/[\r\n\u2028\u2029]/g, ' ')); setWarning(''); }} /><label htmlFor="order-note">Observação <span>Opcional · {note.length}/{LIMITS.note}</span></label><textarea id="order-note" value={note} maxLength={LIMITS.note} placeholder="Algo que devemos saber sobre seu pedido?" onChange={e => setNote(e.target.value.replace(/[\r\n\u2028\u2029]/g, ' '))} /><h3 className="preview-title">Prévia da mensagem</h3><pre className="order-preview">{message}</pre><p className="order-disclaimer">Preços e disponibilidade serão confirmados no atendimento. Este envio é uma consulta, não uma compra concluída.</p>{warning && <p className="order-warning" role="alert">{warning}</p>}<button className="primary-button send-order" onClick={sendOrder}><MessageCircle size={19} />Enviar pedido no WhatsApp <ArrowUpRight size={18} /></button></div></div>}</SheetContent></Sheet>;
+}
